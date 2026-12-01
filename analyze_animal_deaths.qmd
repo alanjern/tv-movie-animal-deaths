@@ -220,6 +220,21 @@ results_movie_details <- results_movie_details |>
       TRUE ~ FALSE)
   )
 
+# Also classify deaths using a stricter 75% "yes"-vote threshold:
+# TRUE only if yes votes are at least 75% of all votes (yes + no)
+# for that title and topic. These columns parallel the majority-vote
+# columns above (dog_death etc.) and are used by the robustness-check
+# analyses further below. Titles with zero total votes for a topic get
+# NA (from dividing 0/0) and are excluded from that topic's 75% analyses
+# via drop_na() (a handful of titles, ~7-12 of ~3800 per topic).
+results_movie_details <- results_movie_details |>
+  mutate(
+    dog_death_75 = dog_yes_votes / (dog_yes_votes + dog_no_votes) >= 0.75,
+    cat_death_75 = cat_yes_votes / (cat_yes_votes + cat_no_votes) >= 0.75,
+    horse_death_75 = horse_yes_votes / (horse_yes_votes + horse_no_votes) >= 0.75,
+    animal_death_75 = animal_yes_votes / (animal_yes_votes + animal_no_votes) >= 0.75
+  )
+
 # Save the results for later reference
 saveRDS(results_movie_details, "data/imdb_5000_dtdd_movie_details.rds")
 ```
@@ -475,6 +490,44 @@ genre_death_rates_long_movies <- genre_counts |>
 
 ```
 
+## Robustness check: 75% yes-vote threshold (movies)
+
+The main analyses above classify a death as occurring if yes votes simply outnumber no votes (majority vote). This section re-runs the main analysis using a stricter threshold: a death is only classified as occurring if yes votes make up at least 75% of all votes cast for that title and topic.
+
+```{r}
+# drop_na() excludes titles with zero votes for a topic (NA in the _75 columns)
+results_movie_details_75 <- results_movie_details |>
+  drop_na(dog_death_75, cat_death_75, horse_death_75, animal_death_75)
+
+movies_proportions_75 <- map_df(
+  c("dog_death_75", "cat_death_75", "horse_death_75", "animal_death_75"),
+  ~ compute_proportion_ci(results_movie_details_75, .x)
+)
+print(movies_proportions_75)
+
+# McNemar comparisons at the 75% threshold (same pairs as the main analysis)
+pairs_list_75 <- list(
+  c("dog_death_75", "animal_death_75"),
+  c("cat_death_75", "animal_death_75"),
+  c("horse_death_75", "animal_death_75")
+)
+
+map_df(pairs_list_75, ~ mcnemar_compare(results_movie_details_75, .x[1], .x[2]))
+
+# How many titles flip from "death" (majority vote) to "no death" (75%
+# threshold), per topic? Compares the original columns to the _75 columns
+# on the full dataset (na.rm handles the zero-vote titles).
+tibble(
+  topic   = c("dog", "cat", "horse", "animal"),
+  majority_col = c("dog_death", "cat_death", "horse_death", "animal_death"),
+  thresh_col   = c("dog_death_75", "cat_death_75", "horse_death_75", "animal_death_75"),
+  n_majority = map_int(majority_col, ~ sum(results_movie_details[[.x]], na.rm = TRUE)),
+  n_removed  = map2_int(majority_col, thresh_col,
+                        ~ sum(results_movie_details[[.x]] & !results_movie_details[[.y]], na.rm = TRUE)),
+  pct_removed = round(n_removed / n_majority * 100, 1)
+) |> select(topic, n_majority, n_removed, pct_removed)
+```
+
 ## Top 5000 TV series
 
 ```{r}
@@ -578,6 +631,15 @@ results_tvseries_details <- results_tvseries_details |>
     animal_death = case_when(
       animal_yes_votes > animal_no_votes ~ TRUE,
       TRUE ~ FALSE)
+  )
+
+# 75% "yes"-vote threshold variants (see movie section above for details)
+results_tvseries_details <- results_tvseries_details |>
+  mutate(
+    dog_death_75 = dog_yes_votes / (dog_yes_votes + dog_no_votes) >= 0.75,
+    cat_death_75 = cat_yes_votes / (cat_yes_votes + cat_no_votes) >= 0.75,
+    horse_death_75 = horse_yes_votes / (horse_yes_votes + horse_no_votes) >= 0.75,
+    animal_death_75 = animal_yes_votes / (animal_yes_votes + animal_no_votes) >= 0.75
   )
 
 saveRDS(results_tvseries_details, "data/imdb_tvseries_5000_dtdd_series_details.rds")
@@ -917,6 +979,37 @@ ggsave("figures/genre_analysis.pdf",
        height = 6.5, 
        units = "in")
 ```
+
+## Robustness check: 75% yes-vote threshold (TV series)
+
+Same robustness check as for movies: re-run the TV-series analyses using the 75% yes-vote threshold columns (`*_death_75`) instead of majority vote.
+
+```{r}
+results_tvseries_details_75 <- results_tvseries_details |>
+  drop_na(dog_death_75, cat_death_75, horse_death_75, animal_death_75)
+
+tvseries_proportions_75 <- map_df(
+  c("dog_death_75", "cat_death_75", "horse_death_75", "animal_death_75"),
+  ~ compute_proportion_ci(results_tvseries_details_75, .x)
+)
+print(tvseries_proportions_75)
+
+map_df(pairs_list_75, ~ mcnemar_compare(results_tvseries_details_75, .x[1], .x[2]))
+
+# How many titles flip from "death" (majority vote) to "no death" (75%
+# threshold), per topic? (na.rm handles the zero-vote titles.)
+tibble(
+  topic   = c("dog", "cat", "horse", "animal"),
+  majority_col = c("dog_death", "cat_death", "horse_death", "animal_death"),
+  thresh_col   = c("dog_death_75", "cat_death_75", "horse_death_75", "animal_death_75"),
+  n_majority = map_int(majority_col, ~ sum(results_tvseries_details[[.x]], na.rm = TRUE)),
+  n_removed  = map2_int(majority_col, thresh_col,
+                        ~ sum(results_tvseries_details[[.x]] & !results_tvseries_details[[.y]], na.rm = TRUE)),
+  pct_removed = round(n_removed / n_majority * 100, 1)
+) |> select(topic, n_majority, n_removed, pct_removed)
+```
+
+## TV series and movies over time
 
 ```{r}
 # Plot the frequency of TV series and movies over time in the IMDB 5000 datasets

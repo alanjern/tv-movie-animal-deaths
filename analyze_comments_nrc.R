@@ -223,14 +223,14 @@ run_comparison <- function(data, emotion) {
 emotions <- c("anger", "sadness", "disgust")
 
 # Dog vs. other
-dog_results <- map_df(emotions, ~ run_comparison(dog_vs_other_nrc, .x)) |>
+dog_results_movies <- map_df(emotions, ~ run_comparison(dog_vs_other_nrc, .x)) |>
   mutate(comparison = "dog vs. other")
 
 # Cat vs. other
-cat_results <- map_df(emotions, ~ run_comparison(cat_vs_other_nrc, .x)) |>
+cat_results_movies <- map_df(emotions, ~ run_comparison(cat_vs_other_nrc, .x)) |>
   mutate(comparison = "cat vs. other")
 
-bind_rows(dog_results, cat_results) |>
+bind_rows(dog_results_movies, cat_results_movies) |>
   select(comparison, emotion, W, p, effsize, magnitude) |>
   arrange(comparison, emotion)
 
@@ -300,13 +300,13 @@ run_comparison <- function(data, emotion) {
 emotions <- c("anger", "sadness", "disgust")
 
 # Dog vs. other
-dog_results <- map_df(emotions, ~ run_comparison(dog_vs_other_nrc, .x)) |>
+dog_results_tv <- map_df(emotions, ~ run_comparison(dog_vs_other_nrc, .x)) |>
   mutate(comparison = "dog vs. other")
 
 # Cat vs. other
-cat_results <- map_df(emotions, ~ run_comparison(cat_vs_other_nrc, .x)) |>
+cat_results_tv <- map_df(emotions, ~ run_comparison(cat_vs_other_nrc, .x)) |>
   mutate(comparison = "cat vs. other")
 
-bind_rows(dog_results, cat_results) |>
+bind_rows(dog_results_tv, cat_results_tv) |>
   select(comparison, emotion, W, p, effsize, magnitude) |>
   arrange(comparison, emotion)
